@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VEXR WireGuard Panel | GitHub Pages</title>
+  <script src="https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tweetnacl-util@0.15.1/nacl-util.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg-1: #040711;
+      --bg-2: #0a1226;
+      --card: rgba(13, 22, 43, 0.78);
+      --border: rgba(56, 189, 248, 0.24);
+      --neon-blue: #38bdf8;
+      --neon-purple: #818cf8;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --ok: #34d399;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 85% 10%, rgba(129, 140, 248, 0.16), transparent 40%),
+        radial-gradient(circle at 15% 20%, rgba(56, 189, 248, 0.16), transparent 45%),
+        linear-gradient(160deg, var(--bg-1), var(--bg-2));
+      color: var(--text);
+      padding: 20px 14px 56px;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+      padding: 16px 20px; border-radius: 18px;
+      background: var(--card); border: 1px solid var(--border); backdrop-filter: blur(14px);
+      margin-bottom: 18px;
+    }
+    .brand { font-size: 1.25rem; font-weight: 800; color: var(--neon-blue); }
+    .brand span { color: var(--neon-purple); }
+    .desc { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+    .pill {
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+      background: rgba(56, 189, 248, 0.14); color: var(--neon-blue);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px 20px; margin-bottom: 18px; backdrop-filter: blur(14px);
+    }
+    h2 { margin: 0 0 12px; font-size: 1.04rem; color: #f8fafc; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%; padding: 10px 12px; border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(2, 6, 23, 0.72); color: var(--text); outline: none; font-size: 0.9rem;
+    }
+    input:focus { border-color: var(--neon-blue); }
+    button {
+      padding: 10px 15px; border-radius: 11px; border: none; cursor: pointer;
+      font-weight: 700; font-size: 0.88rem; transition: 0.15s ease;
+    }
+    .btn-main {
+      background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+      color: #04101f;
+    }
+    .btn-main:hover { filter: brightness(1.08); }
+    .btn-sub {
+      background: rgba(56, 189, 248, 0.13); color: var(--neon-blue);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+    .btn-del {
+      background: rgba(248, 113, 113, 0.14); color: var(--err);
+      border: 1px solid rgba(248, 113, 113, 0.32); padding: 6px 10px; font-size: 0.78rem;
+    }
+    .out-grid { display: grid; grid-template-columns: 1fr 210px; gap: 16px; margin-top: 14px; align-items: start; }
+    @media (max-width: 700px) { .out-grid { grid-template-columns: 1fr; } }
+    pre {
+      margin: 0; padding: 14px; border-radius: 12px;
+      background: #020617; border: 1px solid rgba(148, 163, 184, 0.2);
+      color: #7dd3fc; direction: ltr; text-align: left; overflow-x: auto;
+      font-size: 0.82rem; line-height: 1.55;
+    }
+    .qr-card {
+      background: #ffffff; padding: 12px; border-radius: 14px;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .qr-text { color: #0f172a; font-size: 0.76rem; font-weight: 700; margin-top: 8px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .msg { margin-top: 10px; font-size: 0.85rem; color: var(--ok); }
+    .msg.err { color: var(--err); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid rgba(148, 163, 184, 0.14); text-align: right; }
+    th { color: var(--muted); font-weight: 600; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; direction: ltr; text-align: left; font-size: 0.78rem; }
+    details summary { cursor: pointer; color: var(--neon-blue); font-weight: 700; font-size: 0.94rem; }
+    .details-body { margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <div class="brand">VEXR <span>WireGuard</span> Panel</div>
+        <div class="desc">تولید کلید X25519 در لحظه + ثبت بدون تکرار در مرورگر + خروجی .conf و QR</div>
+      </div>
+      <div class="pill" id="counterPill">کاربران فعال: 0</div>
+    </div>
+
+    <div class="card">
+      <h2>ساخت کاربر جدید</h2>
+      <div class="row">
+        <div style="flex:1; min-width:220px;">
+          <label for="userName">نام کاربر یا پروفایل</label>
+          <input id="userName" type="text" placeholder="مثلاً: web-user-1 یا poco-x6-pro" />
+        </div>
+        <div style="align-self:flex-end;">
+          <button class="btn-main" onclick="handleCreatePeer()">ساخت و دانلود .conf</button>
+        </div>
+      </div>
+      <div id="statusMsg" class="msg"></div>
+
+      <div id="outputBox" style="display:none;">
+        <div class="out-grid">
+          <div>
+            <pre id="confPreview"></pre>
+            <div class="actions">
+              <button class="btn-main" onclick="downloadCurrentConf()">دانلود فایل .conf</button>
+              <button class="btn-sub" onclick="copyText(currentConf, 'متن کانفیگ کپی شد.')">کپی کانفیگ</button>
+              <button class="btn-sub" onclick="copyText(currentSubLink, 'لینک سابسکریپشن کپی شد.')">کپی لینک ساب</button>
+            </div>
+          </div>
+          <div class="qr-card">
+            <div id="qrBox"></div>
+            <div class="qr-text">اسکن مستقیم در WireGuard</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>تنظیمات کانفیگ وبگردی (Endpoint / DNS / MTU / IP)</summary>
+        <div class="details-body">
+          <div class="grid-2">
+            <div>
+              <label for="cfgEndpoint">Endpoint</label>
+              <input id="cfgEndpoint" type="text" value="8.6.112.155:8854" />
+            </div>
+            <div>
+              <label for="cfgPubKey">Server PublicKey</label>
+              <input id="cfgPubKey" type="text" value="bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=" />
+            </div>
+            <div>
+              <label for="cfgDns">DNS</label>
+              <input id="cfgDns" type="text" value="1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001" />
+            </div>
+            <div>
+              <label for="cfgMtu">MTU</label>
+              <input id="cfgMtu" type="number" value="1280" />
+            </div>
+            <div>
+              <label for="cfgV4Base">شروع IPv4 (آکتت سوم و چهارم)</label>
+              <input id="cfgV4Base" type="text" value="172.16.0" />
+            </div>
+            <div>
+              <label for="cfgV6Prefix">پیشوند IPv6 (تا کولون آخر)</label>
+              <input id="cfgV6Prefix" type="text" value="2606:4700:110:879a:f290:10d4:acd4:" />
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn-sub" onclick="saveConfigSettings()">ذخیره تنظیمات</button>
+            <button class="btn-del" onclick="resetAllData()">پاکسازی کامل دیتای محلی</button>
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>کاربران ثبت‌شده (بدون تکرار کلید و IP)</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>نام</th>
+              <th>Public Key</th>
+              <th>آدرس اختصاصی</th>
+              <th>عملیات</th>
+            </tr>
+          </thead>
+          <tbody id="peersBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DB_KEY = "vexr_wg_github_panel_v1";
+    const CFG_KEY = "vexr_wg_github_cfg_v1";
+
+    let currentConf = "";
+    let currentFilename = "client.conf";
+    let currentSubLink = "";
+
+    function loadSettings() {
+      try {
+        const s = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
+        if (s.endpoint) document.getElementById("cfgEndpoint").value = s.endpoint;
+        if (s.pubKey) document.getElementById("cfgPubKey").value = s.pubKey;
+        if (s.dns) document.getElementById("cfgDns").value = s.dns;
+        if (s.mtu) document.getElementById("cfgMtu").value = s.mtu;
+        if (s.v4Base) document.getElementById("cfgV4Base").value = s.v4Base;
+        if (s.v6Prefix) document.getElementById("cfgV6Prefix").value = s.v6Prefix;
+      } catch {}
+    }
+
+    function getSettings() {
+      return {
+        endpoint: document.getElementById("cfgEndpoint").value.trim() || "8.6.112.155:8854",
+        pubKey: document.getElementById("cfgPubKey").value.trim() || "bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=",
+        dns: document.getElementById("cfgDns").value.trim() || "1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001",
+        mtu: Number(document.getElementById("cfgMtu").value) || 1280,
+        v4Base: document.getElementById("cfgV4Base").value.trim() || "172.16.0",
+        v6Prefix: document.getElementById("cfgV6Prefix").value.trim() || "2606:4700:110:879a:f290:10d4:acd4:"
+      };
+    }
+
+    function saveConfigSettings() {
+      localStorage.setItem(CFG_KEY, JSON.stringify(getSettings()));
+      showMsg("تنظیمات کانفیگ ذخیره شد.");
+    }
+
+    function loadStore() {
+      try {
+        const d = JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+        return {
+          peers: Array.isArray(d.peers) ? d.peers : [],
+          usedPubs: Array.isArray(d.usedPubs) ? d.usedPubs : [],
+          usedPrivs: Array.isArray(d.usedPrivs) ? d.usedPrivs : []
+        };
+      } catch {
+        return { peers: [], usedPubs: [], usedPrivs: [] };
+      }
+    }
+
+    function saveStore(store) {
+      localStorage.setItem(DB_KEY, JSON.stringify(store));
+    }
+
+    function isValidWgKey(k) {
+      return typeof k === "string" && /^[A-Za-z0-9+/]{43}=$/.test(k);
+    }
+
+    // تولید جفت‌کلید X25519 در لحظه (Runtime) با تضمین عدم تکرار
+    function generateUniqueX25519(usedPubSet, usedPrivSet) {
+      let guard = 0;
+      while (guard < 200) {
+        guard++;
+        const kp = nacl.box.keyPair();
+        const priv = nacl.util.encodeBase64(kp.secretKey);
+        const pub = nacl.util.encodeBase64(kp.publicKey);
+        if (
+          isValidWgKey(priv) &&
+          isValidWgKey(pub) &&
+          priv !== pub &&
+          !usedPubSet.has(pub) &&
+          !usedPrivSet.has(priv)
+        ) {
+          return { priv, pub };
+        }
+      }
+      throw new Error("امکان تولید کلید یکتای X25519 فراهم نشد.");
+    }
+
+    function allocateUniqueAddresses(peers, v4Base, v6Prefix) {
+      const takenV4 = new Set(peers.map(p => p.ipv4));
+      const takenV6 = new Set(peers.map(p => p.ipv6));
+
+      let chosenV4 = null;
+      // از .2 تا .254 تخصیص می‌دهد (.1 برای دروازه/سرور رزرو است)
+      for (let host = 2; host <= 254; host++) {
+        const cidr = `${v4Base}.${host}/32`;
+        if (!takenV4.has(cidr)) {
+          chosenV4 = cidr;
+          break;
+        }
+      }
+      if (!chosenV4) {
+        throw new Error("تمام IPv4های این رنج پر شده‌اند.");
+      }
+
+      let chosenV6 = null;
+      for (let i = 0x1000; i <= 0xfffe; i++) {
+        const hex = i.toString(16).padStart(4, "0");
+        const cidr = `${v6Prefix}${hex}/128`;
+        if (!takenV6.has(cidr)) {
+          chosenV6 = cidr;
+          break;
+        }
+      }
+      if (!chosenV6) {
+        throw new Error("تمام IPv6های این محدوده پر شده‌اند.");
+      }
+
+      return { ipv4: chosenV4, ipv6: chosenV6 };
+    }
+
+    function safeFileName(name) {
+      const clean = name.trim().replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+      return `${clean || "wg-client"}.conf`;
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+
+    function handleCreatePeer() {
+      const input = document.getElementById("userName");
+      const rawName = input.value.trim();
+      if (!rawName) {
+        showMsg("لطفاً نام کاربر را وارد کنید.", true);
+        return;
+      }
+
+      try {
+        const cfg = getSettings();
+        const store = loadStore();
+        const usedPubSet = new Set([...store.usedPubs, ...store.peers.map(p => p.publicKey)]);
+        const usedPrivSet = new Set(store.usedPrivs);
+
+        const keys = generateUniqueX25519(usedPubSet, usedPrivSet);
+        const addrs = allocateUniqueAddresses(store.peers, cfg.v4Base, cfg.v6Prefix);
+
+        const confText = [
+          "[Interface]",
+          `PrivateKey = ${keys.priv}`,
+          `Address = ${addrs.ipv4},${addrs.ipv6}`,
+          `DNS = ${cfg.dns}`,
+          `MTU = ${cfg.mtu}`,
+          "",
+          "[Peer]",
+          `PublicKey = ${cfg.pubKey}`,
+          `Endpoint = ${cfg.endpoint}`,
+          "AllowedIPs = 0.0.0.0/0, ::/0"
+        ].join("\n");
+
+        const peerRecord = {
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          name: rawName,
+          publicKey: keys.pub,
+          ipv4: addrs.ipv4,
+          ipv6: addrs.ipv6
+        };
+
+        store.peers.unshift(peerRecord);
+        store.usedPubs.push(keys.pub);
+        store.usedPrivs.push(keys.priv);
+        saveStore(store);
+
+        currentConf = confText;
+        currentFilename = safeFileName(rawName);
+        const b64Payload = encodeURIComponent(utf8ToBase64(confText));
+        currentSubLink = `${window.location.origin}${window.location.pathname}?sub=${b64Payload}`;
+
+        document.getElementById("confPreview").textContent = confText;
+        document.getElementById("outputBox").style.display = "block";
+
+        const qrBox = document.getElementById("qrBox");
+        qrBox.innerHTML = "";
+        new QRCode(qrBox, {
+          text: confText,
+          width: 176,
+          height: 176,
+          correctLevel: QRCode.CorrectLevel.M
+        });
+
+        input.value = "";
+        showMsg(`کاربر "${rawName}" با کلید X25519 و IP یکتا ساخته شد.`);
+        downloadCurrentConf();
+        renderPeers();
+      } catch (e) {
+        showMsg(e.message || "خطا در ساخت کاربر", true);
+      }
+    }
+
+    function downloadCurrentConf() {
+      if (!currentConf) return;
+      const blob = new Blob([currentConf], { type: "application/x-wireguard-config;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = currentFilename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function copyText(text, okMessage) {
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        showMsg(okMessage);
+      } catch {
+        showMsg("امکان کپی خودکار نبود؛ متن را دستی کپی کنید.", true);
+      }
+    }
+
+    function deletePeer(id) {
+      const store = loadStore();
+      store.peers = store.peers.filter(p => p.id !== id);
+      saveStore(store);
+      renderPeers();
+      showMsg("کاربر حذف و آدرس IP او آزاد شد.");
+    }
+
+    function resetAllData() {
+      if (!confirm("همه کاربران و کلیدهای ثبت‌شده در مرورگر پاک شوند؟")) return;
+      localStorage.removeItem(DB_KEY);
+      document.getElementById("outputBox").style.display = "none";
+      renderPeers();
+      showMsg("دیتای محلی پاک شد.");
+    }
+
+    function showMsg(text, isError = false) {
+      const el = document.getElementById("statusMsg");
+      el.textContent = text;
+      el.className = isError ? "msg err" : "msg";
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderPeers() {
+      const store = loadStore();
+      document.getElementById("counterPill").textContent = `کاربران فعال: ${store.peers.length}`;
+      const tbody = document.getElementById("peersBody");
+      tbody.innerHTML = "";
+
+      store.peers.forEach((p, idx) => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${store.peers.length - idx}</td>
+          <td>${escapeHtml(p.name)}</td>
+          <td class="mono">${escapeHtml(p.publicKey)}</td>
+          <td class="mono">${escapeHtml(p.ipv4)}<br><span style="color:#94a3b8">${escapeHtml(p.ipv6)}</span></td>
+          <td><button class="btn-del" onclick="deletePeer(${p.id})">حذف و آزادسازی IP</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // اگر لینک سابسکریپشن باز شود، کانفیگ را در همان صفحه نمایش می‌دهد
+    function checkQuerySubscription() {
+      const params = new URLSearchParams(window.location.search);
+      const sub = params.get("sub");
+      if (!sub) return;
+      try {
+        const bin = atob(decodeURIComponent(sub));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const decoded = new TextDecoder().decode(bytes);
+        if (decoded.includes("[Interface]")) {
+          currentConf = decoded;
+          currentFilename = "subscription.conf";
+          currentSubLink = window.location.href;
+          document.getElementById("confPreview").textContent = decoded;
+          document.getElementById("outputBox").style.display = "block";
+          const qrBox = document.getElementById("qrBox");
+          qrBox.innerHTML = "";
+          new QRCode(qrBox, { text: decoded, width: 176, height: 176, correctLevel: QRCode.CorrectLevel.M });
+          showMsg("کانفیگ سابسکریپشن بارگذاری شد.");
+        }
+      } catch {}
+    }
+
+    loadSettings();
+    renderPeers();
+    checkQuerySubscription();
+  </script>
+</body>
+</html>
